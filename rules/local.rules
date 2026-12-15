@@ -1,0 +1,32 @@
+# Custom Suricata rules for the IDS evasion lab.
+# Install to /var/lib/suricata/rules/local.rules and make sure local.rules is
+# listed under rule-files: in /etc/suricata/suricata.yaml.
+#
+# Note: the lab rules use "any any -> any any" rather than
+# $EXTERNAL_NET -> $HOME_NET, because the attacker (10.0.0.10) and victim
+# (10.0.0.20) both sit inside the default HOME_NET, so an EXTERNAL_NET rule
+# would never match.
+
+# Custom URI marker (normalised http.uri buffer)
+alert http any any -> any any (msg:"CUSTOM Secret Marker Detected"; flow:established,to_server; http.method; content:"GET"; http.uri; content:"/secret-attack"; nocase; classtype:web-application-attack; sid:1000001; rev:1;)
+
+# Baseline SYN rule (deliberately naive: fires on every TCP handshake)
+alert tcp any any -> any any (msg:"BASELINE SYN packet detected"; flags:S; sid:1000010; rev:1;)
+
+# T1 Xmas scan - naive (fires once per packet)
+alert tcp any any -> any any (msg:"XMAS scan detected NAIVE"; flags:FPU; sid:1000020; rev:1;)
+
+# T1 Xmas scan - tuned (one alert per source per 60s via threshold)
+alert tcp any any -> any any (msg:"XMAS scan detected TUNED"; flags:FPU; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; sid:1000021; rev:1;)
+
+# T3 raw-content rule (evaded by URL encoding; contrast with sid:1000001)
+alert tcp any any -> any any (msg:"NAIVE raw secret-attack"; flow:established,to_server; content:"/secret-attack"; nocase; sid:1000030; rev:1;)
+
+# T2 IP-layer content rule (matches the reassembled fragmented datagram)
+alert ip any any -> any any (msg:"T2 frag secret-attack"; content:"/secret-attack"; nocase; sid:1000040; rev:1;)
+
+# T4 overlap anomaly rule (did NOT fire: the engine trims the overlap silently)
+alert ip any any -> any any (msg:"T4 overlapping IP fragments detected"; decode-event:ipv4.frag_overlap; classtype:protocol-command-decode; sid:1000050; rev:1;)
+
+# Inline IPS drop rule (requires inline AF_PACKET IPS mode)
+drop http any any -> any any (msg:"IPS DROP secret-attack"; flow:established,to_server; http.uri; content:"/secret-attack"; nocase; sid:1000060; rev:1;)

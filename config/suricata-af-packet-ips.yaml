@@ -1,0 +1,21 @@
+# Inline IPS configuration.
+#
+# Replace the existing "af-packet:" section of /etc/suricata/suricata.yaml with
+# this block to run Suricata as a transparent inline IPS bridge between the two
+# idslab interfaces. Each interface forwards to the other (copy-mode: ips), so
+# Suricata sits in the path and can drop on "drop" rules.
+af-packet:
+  - interface: enp0s3
+    threads: auto
+    cluster-id: 98
+    cluster-type: cluster_flow
+    defrag: yes
+    copy-mode: ips
+    copy-iface: enp0s9
+  - interface: enp0s9
+    threads: auto
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+    copy-mode: ips
+    copy-iface: enp0s3
